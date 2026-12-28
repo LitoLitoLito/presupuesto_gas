@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AcuñaGas - Presupuestos y Notas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-100 text-slate-800 pb-20">
+
+    <!-- BARRA SUPERIOR -->
+    <div class="no-print sticky top-0 z-50 bg-[#0d233a] text-white p-4 shadow-lg flex flex-wrap gap-2 justify-between items-center">
+        <div class="flex items-center gap-3">
+            <span class="font-bold text-lg tracking-wide text-orange-500">ACUÑAGAS</span>
+            <span class="text-xs text-slate-300 hidden sm:inline">Gestor de Documentos</span>
+        </div>
+
+        <!-- PESTAÑAS -->
+        <div class="flex bg-slate-800 rounded-lg p-1 gap-1">
+            <button id="tab-presupuesto" onclick="mostrarSeccion('presupuesto')" class="px-3 py-1.5 rounded text-sm font-semibold bg-[#f04e23] text-white transition">
+                📋 Presupuesto
+            </button>
+            <button id="tab-nota" onclick="mostrarSeccion('nota')" class="px-3 py-1.5 rounded text-sm font-semibold text-slate-300 hover:text-white transition">
+                ✉️ Nota al Cliente
+            </button>
+        </div>
+
+        <div class="flex gap-2 flex-wrap">
+            <button onclick="agregarFila()" id="btn-add-item" class="bg-emerald-600 hover:bg-emerald-500 px-3 py-2 rounded text-sm font-medium transition">
+                + Ítem
+            </button>
+            <button onclick="generarPDFPresupuesto()" id="btn-pdf-presupuesto" class="bg-[#f04e23] hover:bg-orange-600 px-4 py-2 rounded text-sm font-bold shadow transition">
+                📄 PDF Presupuesto
+            </button>
+            <button onclick="generarPDFNota()" id="btn-pdf-nota" class="hidden bg-[#f04e23] hover:bg-orange-600 px-4 py-2 rounded text-sm font-bold shadow transition">
+                📄 PDF Nota
+            </button>
+            <button onclick="enviarNotaPorEmail()" id="btn-email-nota" class="hidden bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded text-sm font-bold shadow transition">
+                ✉️ Enviar Nota por Email
+            </button>
+        </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- SECCIÓN 1: PRESUPUESTO                       -->
+    <!-- ============================================ -->
+    <div id="seccion-presupuesto" class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- PANEL EDICIÓN PRESUPUESTO -->
+        <div class="no-print lg:col-span-4 bg-white p-4 rounded-xl shadow-md h-fit space-y-4">
+            <h2 class="font-bold text-lg border-b pb-2 text-[#0d233a]">Datos del Presupuesto</h2>
+            
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="text-xs font-semibold text-slate-500">N° Presupuesto</label>
+                    <input type="text" id="in-numero" value="0001" class="w-full border rounded p-2 text-sm" oninput="actualizarVistaPresupuesto()">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-500">Validez</label>
+                    <input type="text" id="in-validez" value="7 días" class="w-full border rounded p-2 text-sm" oninput="actualizarVistaPresupuesto()">
+                </div>
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold text-slate-500">Gasista / Matrícula</label>
+                <input type="text" id="in-gasista" value="Gasista matriculado · Electricidad Domiciliaria · Mat. N° 1262 · Monotributista" class="w-full border rounded p-2 text-sm" oninput="actualizarVistaPresupuesto()">
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold text-slate-500">Cliente y Ubicación</label>
+                <input type="text" id="in-cliente" value="" placeholder="Ej: Familia Ortiz · Salta Capital" class="w-full border rounded p-2 text-sm" oninput="actualizarVistaPresupuesto()">
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold text-slate-500">Plazo de obra</label>
+                <input type="text" id="in-plazo" value="1 día" class="w-full border rounded p-2 text-sm" oninput="actualizarVistaPresupuesto()">
+            </div>
+
+            <h3 class="font-bold text-sm pt-2 border-t text-[#0d233a]">Detalles / Ítems</h3>
+            <div id="lista-items-editor" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+
+            <div class="pt-2 border-t space-y-2">
+                <label class="text-xs font-semibold text-slate-500">Notas al pie (una por línea)</label>
+                <textarea id="in-notas" rows="3" class="w-full border rounded p-2 text-xs" oninput="actualizarVistaPresupuesto()">No incluye trámites ante la distribuidora: si hacen falta, se cotizan aparte.
+Si la instalación existente no cumple la normativa vigente, se informa por escrito antes de conectar.</textarea>
+            </div>
+        </div>
+
+        <!-- HOJA A4 PRESUPUESTO -->
+        <div class="lg:col-span-8 flex justify-center">
+            <div id="presupuesto-hoja" class="bg-white w-full max-w-[800px] p-8 shadow-xl rounded-sm text-slate-900 relative">
+                
+                <!-- ENCABEZADO -->
+                <div class="flex justify-between items-start border-b-2 border-[#0d233a] pb-4 mb-6">
+                    <div class="flex items-center gap-4">
+                        <div id="logo-container" class="w-20 h-20 flex items-center justify-center overflow-hidden rounded">
+                            <img src="logo.png" alt="Logo AcuñaGas" class="w-full h-full object-contain" onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';">
+                            <div id="logo-fallback" style="display:none;" class="w-full h-full items-center justify-center bg-[#0d233a] text-white font-extrabold text-2xl rounded">N</div>
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-extrabold text-[#0d233a]">ACUÑA<span class="text-[#f04e23]">GAS</span></h1>
+                            <p class="text-xs italic text-slate-600 font-semibold">El gas no admite errores: trabajos con seguridad y responsabilidad !!</p>
+                            <p id="out-gasista" class="text-sm text-slate-600 mt-1">Gasista matriculado · Electricidad Domiciliaria · Mat. N° 1262 · Monotributista</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs font-bold tracking-widest text-[#0d233a] uppercase">PRESUPUESTO</p>
+                        <p class="text-lg font-bold text-slate-700">N° <span id="out-numero">0001</span></p>
+                        <p class="text-xs text-slate-500 mt-1">Fecha: <span id="out-fecha"></span></p>
+                    </div>
+                </div>
+
+                <!-- CLIENTE -->
+                <div class="mb-4 bg-slate-50 p-3 rounded border-l-4 border-[#f04e23] min-h-[44px]">
+                    <p class="text-sm text-slate-700"><strong class="text-[#0d233a]">Cliente:</strong> <span id="out-cliente"></span></p>
+                </div>
+
+                <!-- TABLA COMPACTA -->
+                <table class="w-full text-left border-collapse mb-4">
+                    <thead>
+                        <tr class="border-b-2 border-slate-300 text-xs font-bold text-slate-500 uppercase">
+                            <th class="py-2 w-1/2">Detalle</th>
+                            <th class="py-2 text-center w-16">Cant.</th>
+                            <th class="py-2 text-right w-28">Precio Unit.</th>
+                            <th class="py-2 text-right w-28">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-items-body" class="divide-y divide-slate-200 text-sm"></tbody>
+                    <tfoot>
+                        <tr class="border-t-2 border-[#0d233a] font-bold text-lg">
+                            <td colspan="3" class="py-2 text-[#0d233a]">Total (precio final)</td>
+                            <td id="out-total" class="py-2 text-right text-[#0d233a]">$ 0</td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                <!-- NOTAS -->
+                <div class="border-t border-slate-200 pt-3 text-xs text-slate-500 space-y-1">
+                    <p><strong>Validez:</strong> <span id="out-validez">7 días</span>. <strong>Plazo:</strong> <span id="out-plazo">1 día</span>.</p>
+                    <div id="out-notas" class="space-y-1"></div>
+                </div>
+
+                <!-- FIRMAS -->
+                <div class="mt-12 mb-4 grid grid-cols-2 gap-12 text-center text-xs">
+                    <div>
+                        <div class="border-t border-slate-400 pt-1 mx-4">
+                            <p class="font-bold text-[#0d233a]">Firma del Cliente</p>
+                            <p class="text-slate-500">Aclaración: ______________________</p>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="border-t border-slate-400 pt-1 mx-4">
+                            <p class="font-bold text-[#0d233a]">Firma del Gasista Matriculado</p>
+                            <p class="text-slate-500">Julio Ceferino Acuña · Mat. N° 1262</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PIE -->
+                <div class="mt-4 pt-3 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-1 text-xs text-slate-400">
+                    <span>Julio Ceferino Acuña - Gasista Matriculado</span>
+                    <span>WhatsApp: 3874891337 | Salta Capital</span>
+                    <span>Email: gasistasalta@gmail.com</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================ -->
+    <!-- SECCIÓN 2: NOTA AL CLIENTE                   -->
+    <!-- ============================================ -->
+    <div id="seccion-nota" class="hidden max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- PANEL EDICIÓN NOTA -->
+        <div class="no-print lg:col-span-4 bg-white p-4 rounded-xl shadow-md h-fit space-y-4">
+            <h2 class="font-bold text-lg border-b pb-2 text-[#0d233a]">Datos de la Nota</h2>
+
+            <div>
+                <label class="text-xs font-semibold text-slate-500">Para (Nombre / Destinatario)</label>
+                <input type="text" id="nota-para" value="" placeholder="Ej: Familia Ortiz" class="w-full border rounded p-2 text-sm" oninput="actualizarVistaNota()">
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold text-slate-500">Email del Cliente</label>
+                <input type="email" id="nota-email" value="" placeholder="cliente@email.com" class="w-full border rounded p-2 text-sm" oninput="actualizarVistaNota()">
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold text-slate-500">Asunto / Título</label>
+                <input type="text" id="nota-asunto" value="Nota informativa" class="w-full border rounded p-2 text-sm" oninput="actualizarVistaNota()">
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold text-slate-500">Cuerpo del mensaje</label>
+                <textarea id="nota-cuerpo" rows="10" class="w-full border rounded p-2 text-xs" oninput="actualizarVistaNota()">Estimado/a cliente:
+
+Por medio de la presente le informo sobre los trabajos realizados / a realizar en su domicilio.
+
+Quedo a su entera disposición por cualquier consulta o aclaración que necesite.
+
+Sin otro particular, saludo atte.</textarea>
+            </div>
+        </div>
+
+        <!-- HOJA A4 NOTA -->
+        <div class="lg:col-span-8 flex justify-center">
+            <div id="nota-hoja" class="bg-white w-full max-w-[800px] p-8 shadow-xl rounded-sm text-slate-900 relative flex flex-col min-h-[980px]">
+                
+                <!-- MEMBRETE -->
+                <div class="flex justify-between items-start border-b-2 border-[#0d233a] pb-4 mb-8">
+                    <div class="flex items-center gap-4">
+                        <div class="w-20 h-20 flex items-center justify-center overflow-hidden rounded">
+                            <img src="logo.png" alt="Logo AcuñaGas" class="w-full h-full object-contain" onerror="this.style.display='none'; document.getElementById('logo-fallback-nota').style.display='flex';">
+                            <div id="logo-fallback-nota" style="display:none;" class="w-full h-full items-center justify-center bg-[#0d233a] text-white font-extrabold text-2xl rounded">N</div>
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-extrabold text-[#0d233a]">ACUÑA<span class="text-[#f04e23]">GAS</span></h1>
+                            <p class="text-xs italic text-slate-600 font-semibold">El gas no admite errores: trabajos con seguridad y responsabilidad !!</p>
+                            <p class="text-sm text-slate-600 mt-1">Julio Ceferino Acuña · Gasista Mat. N° 1262 · Electricidad Domiciliaria</p>
+                        </div>
+                    </div>
+                    <div class="text-right text-xs text-slate-500 space-y-0.5">
+                        <p>📱 3874891337</p>
+                        <p>✉️ gasistasalta@gmail.com</p>
+                        <p>📍 Salta Capital</p>
+                    </div>
+                </div>
+
+                <!-- FECHA Y DESTINATARIO -->
+                <div class="mb-6 text-sm">
+                    <p class="text-right text-slate-500 mb-4">Salta, <span id="nota-fecha"></span></p>
+                    <p class="font-bold text-[#0d233a]">Para: <span id="nota-out-para" class="font-normal text-slate-800"></span></p>
+                </div>
+
+                <!-- TÍTULO -->
+                <h2 id="nota-out-asunto" class="text-xl font-bold text-[#0d233a] border-b border-slate-200 pb-2 mb-6 uppercase tracking-wide">Nota informativa</h2>
+
+                <!-- CUERPO -->
+                <div id="nota-out-cuerpo" class="text-sm text-slate-800 whitespace-pre-line leading-relaxed flex-grow"></div>
+
+                <!-- FIRMA -->
+                <div class="mt-12 pt-4 text-center">
+                    <p class="text-sm font-bold text-[#0d233a]">Julio Ceferino Acuña</p>
+                    <p class="text-xs text-slate-500">Gasista Matriculado N° 1262 · Electricidad Domiciliaria</p>
+                </div>
+
+                <!-- PIE -->
+                <div class="mt-8 pt-3 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-1 text-xs text-slate-400">
+                    <span>AcuñaGas - Gas con garantía y seguridad</span>
+                    <span>WhatsApp: 3874891337 | Salta Capital</span>
+                    <span>Email: gasistasalta@gmail.com</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
